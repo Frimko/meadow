@@ -1,0 +1,17 @@
+[package]
+name = "meadow"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+bytemuck = { version = "1.23", features = ["derive"] }
+glam = "0.30"
+png = "0.18"
+pollster = "0.4"
+wgpu = "27.0.1"
+winit = "0.30.12"
+
+[profile.release]
+strip = "debuginfo"
+
