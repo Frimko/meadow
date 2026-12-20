@@ -10,9 +10,14 @@ use wgpu::{Instance, PollType, TextureFormat};
 #[test]
 #[ignore = "Requires a GPU. Writes reference frames into target/previews."]
 fn render_previews() -> Result<()> {
-    let adapter = adapter(&Instance::default(), None)?;
+    let adapter = pollster::block_on(adapter(&Instance::default(), None))?;
     println!("GPU: {:?}", adapter.get_info());
-    let mut renderer = Renderer::new(&adapter, 1280, 720, TextureFormat::Rgba8UnormSrgb)?;
+    let mut renderer = pollster::block_on(Renderer::new(
+        &adapter,
+        1280,
+        720,
+        TextureFormat::Rgba8UnormSrgb,
+    ))?;
     println!(
         "{} blades, {} scene vertices",
         renderer.blade_count, renderer.mesh_count

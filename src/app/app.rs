@@ -3,8 +3,11 @@
     reason = "app/mod.rs exposes the API and app/app.rs keeps its implementation private"
 )]
 
-use super::desktop::Desktop;
-use crate::types::{AppError, Result};
+use super::utils::create_view;
+use crate::{
+    types::{AppError, Result},
+    view::View,
+};
 use winit::{
     application::ApplicationHandler,
     event::WindowEvent,
@@ -12,53 +15,53 @@ use winit::{
     window::WindowId,
 };
 
-/// Run the application on the main thread until the window closes.
+/// Run the native event loop until the window closes.
 pub fn run() -> Result<()> {
     let events = EventLoop::new()?;
     let mut app = App::default();
     events.run_app(&mut app)?;
-    if let Some(error) = app.error {
-        return Err(error);
-    }
-    Ok(())
+    app.error.map_or(Ok(()), Err)
 }
 
 #[derive(Default)]
 struct App {
-    desktop: Option<Desktop>,
+    view: Option<View>,
     error: Option<AppError>,
+}
+
+impl App {
+    fn fail(&mut self, events: &ActiveEventLoop, error: AppError) {
+        self.error = Some(error);
+        events.exit();
+    }
 }
 
 impl ApplicationHandler for App {
     fn resumed(&mut self, events: &ActiveEventLoop) {
-        if let Some(desktop) = &mut self.desktop {
-            desktop.set_occluded(false);
+        if let Some(view) = &mut self.view {
+            view.set_occluded(false);
             return;
         }
-        match Desktop::new(events) {
-            Ok(desktop) => self.desktop = Some(desktop),
-            Err(error) => {
-                self.error = Some(error);
-                events.exit();
-            }
+
+        match create_view(events) {
+            Ok(view) => self.view = Some(view),
+            Err(error) => self.fail(events, error),
         }
     }
 
     fn suspended(&mut self, _: &ActiveEventLoop) {
-        if let Some(desktop) = &mut self.desktop {
-            desktop.set_occluded(true);
+        if let Some(view) = &mut self.view {
+            view.set_occluded(true);
         }
     }
 
     fn window_event(&mut self, events: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
-        let Some(desktop) = &mut self.desktop else {
-            return;
-        };
         if matches!(event, WindowEvent::CloseRequested) {
             events.exit();
-        } else if let Err(error) = desktop.handle_event(event) {
-            self.error = Some(error);
-            events.exit();
+        } else if let Some(view) = &mut self.view
+            && let Err(error) = view.handle_event(event)
+        {
+            self.fail(events, error);
         }
     }
 }

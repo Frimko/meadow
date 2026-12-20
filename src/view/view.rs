@@ -1,19 +1,23 @@
-use super::utils::surface_config;
+#![expect(
+    clippy::module_inception,
+    reason = "view/mod.rs exposes the API and view/view.rs keeps its implementation private"
+)]
+
+use super::{input::Input, utils::surface_config};
 use crate::{
     renderer::{self, Renderer},
-    state::{START_SIZE, Scene},
+    state::Scene,
     types::Result,
 };
 use glam::Vec2;
-use std::{sync::Arc, time::Instant};
+use std::sync::Arc;
+use web_time::Instant;
 use winit::{
-    dpi::LogicalSize,
-    event::{ElementState, MouseButton, WindowEvent},
-    event_loop::ActiveEventLoop,
+    event::WindowEvent,
     window::{CursorIcon, Window},
 };
 
-pub struct Desktop {
+pub struct View {
     window: Arc<Window>,
     surface: wgpu::Surface<'static>,
     config: wgpu::SurfaceConfiguration,
@@ -22,25 +26,19 @@ pub struct Desktop {
     last: Instant,
     occluded: bool,
     pointing: bool,
+    input: Input,
 }
 
-impl Desktop {
-    pub fn new(events: &ActiveEventLoop) -> Result<Self> {
-        let attrs = Window::default_attributes()
-            .with_title("Meadow")
-            .with_inner_size(LogicalSize::new(START_SIZE.0, START_SIZE.1))
-            .with_resizable(true);
-        let window = Arc::new(events.create_window(attrs)?);
-        let instance = wgpu::Instance::default();
+impl View {
+    pub async fn new(window: Window, instance: &wgpu::Instance) -> Result<Self> {
+        let window = Arc::new(window);
         let surface = instance.create_surface(window.clone())?;
+        let adapter = renderer::adapter(instance, Some(&surface)).await?;
         let initial = window.inner_size();
         let (width, height) = (initial.width.max(1), initial.height.max(1));
-        let adapter = renderer::adapter(&instance, Some(&surface))?;
         let config = surface_config(&surface, &adapter, width, height)?;
-        let renderer = Renderer::new(&adapter, width, height, config.format)?;
-        surface.configure(&renderer.device, &config);
-        window.request_redraw();
-        Ok(Self {
+        let renderer = Renderer::new(&adapter, width, height, config.format).await?;
+        let mut view = Self {
             window,
             surface,
             config,
@@ -49,7 +47,12 @@ impl Desktop {
             last: Instant::now(),
             occluded: false,
             pointing: false,
-        })
+            input: Input::default(),
+        };
+        // The window can resize while the graphics device is being initialized.
+        let current = view.window.inner_size();
+        view.resize(current.width, current.height);
+        Ok(view)
     }
 
     fn size(&self) -> Vec2 {
@@ -121,23 +124,11 @@ impl Desktop {
         match event {
             WindowEvent::Resized(size) => self.resize(size.width, size.height),
             WindowEvent::Occluded(hidden) => self.set_occluded(hidden),
-            WindowEvent::CursorMoved { position, .. } => {
-                self.scene
-                    .move_cursor(Some(Vec2::new(position.x as f32, position.y as f32)));
-            }
-            WindowEvent::CursorLeft { .. } | WindowEvent::Focused(false) => {
-                self.scene.move_cursor(None)
-            }
-            WindowEvent::MouseInput {
-                state,
-                button: MouseButton::Left,
-                ..
-            } => {
-                self.scene
-                    .mouse(self.size(), state == ElementState::Pressed);
-            }
             WindowEvent::RedrawRequested => self.draw()?,
-            _ => {}
+            event => {
+                let size = self.size();
+                self.input.handle(&mut self.scene, size, event);
+            }
         }
         Ok(())
     }

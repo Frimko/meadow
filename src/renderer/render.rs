@@ -35,12 +35,19 @@ pub struct Renderer {
 }
 
 impl Renderer {
-    pub fn new(adapter: &Adapter, w: u32, h: u32, format: TextureFormat) -> Result<Self> {
-        let (device, queue) = pollster::block_on(adapter.request_device(&DeviceDescriptor {
-            label: Some("Meadow"),
-            required_limits: Limits::default().using_resolution(adapter.limits()),
-            ..Default::default()
-        }))?;
+    pub async fn new(adapter: &Adapter, w: u32, h: u32, format: TextureFormat) -> Result<Self> {
+        let limits = if adapter.get_info().backend == Backend::Gl {
+            Limits::downlevel_webgl2_defaults()
+        } else {
+            Limits::default()
+        };
+        let (device, queue) = adapter
+            .request_device(&DeviceDescriptor {
+                label: Some("Meadow"),
+                required_limits: limits.using_resolution(adapter.limits()),
+                ..Default::default()
+            })
+            .await?;
         let uniforms = device.create_buffer(&BufferDescriptor {
             label: Some("Frame data"),
             size: 48,

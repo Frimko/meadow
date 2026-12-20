@@ -8,9 +8,18 @@ publish = false
 bytemuck = { version = "1.23", features = ["derive"] }
 glam = "0.30"
 png = "0.18"
-pollster = "0.4"
+web-time = "1.1"
 wgpu = "27.0.1"
 winit = "0.30.12"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+pollster = "0.4"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = ["Window", "Document", "Element", "HtmlCanvasElement", "console"] }
+wgpu = { version = "27.0.1", features = ["webgl"] }
 
 [profile.release]
 strip = "debuginfo"

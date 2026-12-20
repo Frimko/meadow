@@ -1,4 +1,4 @@
-use crate::app::utils::surface_format;
+use crate::view::utils::surface_format;
 use wgpu::TextureFormat::{Bgra8Unorm, Bgra8UnormSrgb, Rgba8Unorm, Rgba8UnormSrgb};
 
 #[test]

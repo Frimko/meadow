@@ -1,7 +1,5 @@
 mod app;
-mod desktop;
-#[cfg(test)]
-mod test;
+mod constants;
 mod utils;
 
 pub use app::run;

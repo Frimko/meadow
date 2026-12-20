@@ -1,24 +1,12 @@
-use crate::types::Result;
-use wgpu::{Adapter, PresentMode, Surface, SurfaceConfiguration, TextureFormat};
+use super::constants::START_SIZE;
+use crate::{types::Result, view::View};
+use winit::{dpi::LogicalSize, event_loop::ActiveEventLoop, window::Window};
 
-pub fn surface_format(formats: &[TextureFormat], default: TextureFormat) -> TextureFormat {
-    formats
-        .iter()
-        .copied()
-        .find(TextureFormat::is_srgb)
-        .unwrap_or(default)
-}
-
-pub fn surface_config(
-    surface: &Surface<'_>,
-    adapter: &Adapter,
-    width: u32,
-    height: u32,
-) -> Result<SurfaceConfiguration> {
-    let mut config = surface
-        .get_default_config(adapter, width, height)
-        .ok_or("Нет подходящего формата окна")?;
-    config.format = surface_format(&surface.get_capabilities(adapter).formats, config.format);
-    config.present_mode = PresentMode::AutoVsync;
-    Ok(config)
+pub fn create_view(events: &ActiveEventLoop) -> Result<View> {
+    let attrs = Window::default_attributes()
+        .with_title("Meadow")
+        .with_inner_size(LogicalSize::new(START_SIZE.0, START_SIZE.1))
+        .with_resizable(true);
+    let window = events.create_window(attrs)?;
+    pollster::block_on(View::new(window, &wgpu::Instance::default()))
 }
